@@ -1,0 +1,264 @@
+{
+  "meta": {
+    "title": "团队请假审批（多页流程）",
+    "version": "v1.1",
+    "source": "产品经理需求澄清稿（示例场景，发布中立）",
+    "scope": "请假审批流程：申请页 + 审批列表页 + 申请详情页",
+    "language": "zh-CN",
+    "prd_mode": "full"
+  },
+  "data_policy": "illustrative",
+  "tokens": {
+    "colors": {
+      "bg": "#F6F6F7",
+      "surface": "#FFFFFF",
+      "surface-2": "#F8F8F8",
+      "text": "rgba(0, 0, 0, 0.90)",
+      "text-muted": "rgba(0, 0, 0, 0.60)",
+      "border": "#DDDDDD",
+      "accent": "#005DF7",
+      "accent-soft": "#F0F6FF",
+      "success": "#00A86C",
+      "success-soft": "#F0FFF6",
+      "warning": "#F86F00",
+      "warning-soft": "#FFF4EA",
+      "danger": "#ED362C",
+      "danger-soft": "#FFF3F0"
+    },
+    "spacing": {
+      "space-1": "4px",
+      "space-2": "8px",
+      "space-3": "12px",
+      "space-4": "16px",
+      "space-5": "24px",
+      "space-6": "32px"
+    },
+    "radius": "8px",
+    "font": "-apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans GB\", \"Microsoft YaHei\", sans-serif"
+  },
+  "requirements": [
+    {
+      "id": "R-001",
+      "title": "提交请假申请",
+      "description": "成员在申请页填写请假类型、起止日期与事由，提交后进入审批流程。",
+      "rules": [
+        "结束日期不得早于开始日期",
+        "事由必填，不超过 200 字",
+        "提交成功后申请进入「审批中」，立即出现在审批列表顶部，表单清空",
+        "校验不通过时字段旁显示错误提示，不提交"
+      ],
+      "ui_anchors": ["#leave-form"],
+      "states": ["form-error"],
+      "acceptance": ["AC-001", "AC-002", "AC-003"],
+      "priority": "P0",
+      "status": "confirmed"
+    },
+    {
+      "id": "R-002",
+      "title": "审批列表与筛选",
+      "description": "审批列表页展示申请记录，支持按状态筛选；审批人看全部，成员看自己；点击行进入详情。",
+      "rules": [
+        "列表字段：申请人、请假类型、起止日期、天数、状态、提交时间",
+        "天数按起止日期自然日计算（含首尾）",
+        "审批人看到团队全部申请；成员只看到自己的",
+        "按提交时间倒序",
+        "点击某条申请进入申请详情页"
+      ],
+      "ui_anchors": ["#request-list", "#status-filter"],
+      "states": ["empty"],
+      "acceptance": ["AC-004", "AC-005"],
+      "priority": "P0",
+      "status": "confirmed"
+    },
+    {
+      "id": "R-003",
+      "title": "批准与驳回",
+      "description": "审批人对「审批中」的申请执行批准或驳回，驳回必须附理由。",
+      "rules": [
+        "批准后状态立即变为「已批准」，操作按钮消失",
+        "驳回必须填写理由（不超过 100 字），理由对申请人可见",
+        "已批准 / 已驳回的申请不可再操作"
+      ],
+      "ui_anchors": ["#request-list"],
+      "states": [],
+      "acceptance": ["AC-006", "AC-007"],
+      "priority": "P0",
+      "status": "confirmed"
+    },
+    {
+      "id": "R-004",
+      "title": "状态展示",
+      "description": "申请状态以徽标展示：审批中（黄）、已批准（绿）、已驳回（红）；空列表有引导空态；详情页展示完整信息与理由。",
+      "rules": [
+        "三种状态徽标颜色与文案固定：审批中 / 已批准 / 已驳回",
+        "已驳回的申请在列表与详情页展示驳回理由",
+        "列表为空时显示空态文案与「提交第一条申请」引导，点击回到申请页"
+      ],
+      "ui_anchors": ["#empty-state", "#detail-card"],
+      "states": ["empty"],
+      "acceptance": ["AC-008", "AC-009"],
+      "priority": "P1",
+      "status": "confirmed"
+    },
+    {
+      "id": "R-005",
+      "title": "角色差异",
+      "description": "成员与审批人视角不同；原型左栏提供身份切换演示（真实产品角色由登录态决定）。",
+      "rules": [
+        "成员只看到自己的申请，不显示批准 / 驳回按钮",
+        "审批人看到全部申请，「审批中」记录显示操作按钮",
+        "原型左栏提供身份切换演示入口"
+      ],
+      "ui_anchors": ["#request-list"],
+      "states": [],
+      "acceptance": ["AC-010"],
+      "priority": "P1",
+      "status": "confirmed"
+    }
+  ],
+  "acceptance_criteria": [
+    { "id": "AC-001", "requirement_id": "R-001", "text": "结束日期早于开始日期时无法提交，且显示错误提示。", "manual_only": true },
+    { "id": "AC-002", "requirement_id": "R-001", "text": "事由为空或超过 200 字时无法提交，且显示错误提示。", "manual_only": true },
+    { "id": "AC-003", "requirement_id": "R-001", "text": "合法提交后审批列表顶部出现一条「审批中」的新申请，表单清空。" },
+    { "id": "AC-004", "requirement_id": "R-002", "text": "切换筛选后列表只显示对应状态的记录。" },
+    { "id": "AC-005", "requirement_id": "R-002", "text": "列表按提交时间倒序，字段齐全。" },
+    { "id": "AC-006", "requirement_id": "R-003", "text": "批准后状态立即更新为「已批准」，按钮消失。" },
+    { "id": "AC-007", "requirement_id": "R-003", "text": "驳回未填理由时无法提交；填写后状态更新为「已驳回」且理由展示在卡片上。" },
+    { "id": "AC-008", "requirement_id": "R-004", "text": "三种状态徽标颜色与文案正确，已驳回卡片可见理由。" },
+    { "id": "AC-009", "requirement_id": "R-004", "text": "无记录时显示空态文案与引导，而不是空白。" },
+    { "id": "AC-010", "requirement_id": "R-005", "text": "切换到成员视角后列表只剩本人记录且无操作按钮；切回审批人恢复。" }
+  ],
+  "interactions": [
+    { "id": "IX-001", "trigger": "change #leave-type", "behavior": "暂存所选请假类型（事假 / 年假 / 病假）。", "requirement_id": "R-001" },
+    { "id": "IX-002", "trigger": "input #leave-start / #leave-end", "behavior": "暂存起止日期，提交时统一校验先后顺序。", "requirement_id": "R-001" },
+    { "id": "IX-003", "trigger": "input #leave-reason", "behavior": "暂存事由，提交时校验非空且不超过 200 字。", "requirement_id": "R-001" },
+    { "id": "IX-004", "trigger": "click #submit-btn", "behavior": "校验表单：不通过则字段旁显示错误提示；通过则新增一条「审批中」申请到列表顶部并清空表单。", "requirement_id": "R-001" },
+    { "id": "IX-005", "trigger": "click #view-list-link", "behavior": "调用 prdNavigate('approval-list') 进入审批列表页。", "requirement_id": "R-001" },
+    { "id": "IX-006", "trigger": "change #status-filter", "behavior": "列表按所选状态过滤（全部 / 审批中 / 已批准 / 已驳回）。", "requirement_id": "R-002" },
+    { "id": "IX-007", "trigger": "click .request-row", "behavior": "调用 prdNavigate('detail') 进入该申请的详情页。", "requirement_id": "R-002" },
+    { "id": "IX-008", "trigger": "click .approve-btn", "behavior": "该申请状态变为「已批准」，操作按钮消失。", "requirement_id": "R-003" },
+    { "id": "IX-009", "trigger": "click .reject-btn", "behavior": "卡片内联展开驳回理由输入区；未填理由不可确认。", "requirement_id": "R-003" },
+    { "id": "IX-010", "trigger": "input .reject-reason", "behavior": "暂存驳回理由，确认时校验非空且不超过 100 字。", "requirement_id": "R-003" },
+    { "id": "IX-011", "trigger": "click .reject-confirm-btn", "behavior": "校验理由非空且不超过 100 字；通过后状态变为「已驳回」，理由展示在卡片上，操作按钮消失。", "requirement_id": "R-003" },
+    { "id": "IX-012", "trigger": "click #empty-cta", "behavior": "调用 prdNavigate('apply') 回到申请页。", "requirement_id": "R-004" },
+    { "id": "IX-013", "trigger": "click #back-to-list", "behavior": "调用 prdNavigate('approval-list') 返回审批列表页。", "requirement_id": "R-004" }
+  ],
+  "open_questions": [
+    { "id": "Q-001", "question": "年假余额是否需要在表单中展示并扣减？当前 PRD 未定义余额来源，先不做，需产品确认。", "blocking": true },
+    { "id": "Q-002", "question": "申请人能否撤销「审批中」的申请？本期先不做，列入下期讨论。", "blocking": false }
+  ],
+  "pages": [
+    { "id": "apply", "title": "申请页", "change": "new", "entry": "成员工作台 → 请假申请", "description": "请假申请表单；成员填写并提交。", "req_refs": ["R-001"] },
+    { "id": "approval-list", "title": "审批列表页", "change": "new", "entry": "工作台 → 请假审批", "description": "申请记录列表 + 状态筛选；审批人批准/驳回，成员查看本人记录。", "req_refs": ["R-002", "R-003", "R-004", "R-005"] },
+    { "id": "detail", "title": "申请详情页", "change": "new", "entry": "审批列表页 → 点击某条申请", "description": "单条申请的完整信息、状态徽标与驳回理由。", "req_refs": ["R-004"], "versions": ["v1.1"] }
+  ],
+  "roles": [
+    { "id": "approver", "label": "审批人" },
+    { "id": "member", "label": "成员" }
+  ],
+  "scenarios": [
+    {
+      "id": "S-01",
+      "title": "成员：提交一条请假申请",
+      "short": "填表提交，列表见新申请",
+      "goal": "成员李四请一天事假：填好表单提交，到审批列表确认新申请排在最上、状态审批中。",
+      "star": true,
+      "start": "apply",
+      "role": "member",
+      "steps": [
+        { "k": "fill-type", "t": "选择请假类型为「事假」", "sel": "#leave-type" },
+        { "k": "fill-dates", "t": "填写开始日期（结束日期不早于开始）", "sel": "#leave-start" },
+        { "k": "fill-reason", "t": "填写请假事由", "sel": "#leave-reason" },
+        { "k": "submit", "t": "点击「提交申请」", "sel": "#submit-btn" },
+        { "k": "go:approval-list", "t": "进入审批列表查看新申请", "sel": "#view-list-link" }
+      ],
+      "ac_refs": ["AC-003"]
+    },
+    {
+      "id": "S-02",
+      "title": "审批人：筛选并批准一条申请",
+      "short": "筛审批中，点批准",
+      "goal": "审批人把筛选切到审批中，对一条申请点批准，看到它变已批准、按钮消失。",
+      "star": true,
+      "start": "approval-list",
+      "role": "approver",
+      "steps": [
+        { "k": "filter", "t": "切换状态筛选为「审批中」", "sel": "#status-filter" },
+        { "k": "approve", "t": "点击一条申请的「批准」", "sel": ".approve-btn" }
+      ],
+      "ac_refs": ["AC-004", "AC-005", "AC-006"]
+    },
+    {
+      "id": "S-03",
+      "title": "审批人：驳回一条申请并填写理由",
+      "short": "展开理由区，填理由确认",
+      "goal": "审批人点驳回展开理由区，空理由被拦，填写后确认变已驳回并展示理由。",
+      "star": true,
+      "start": "approval-list",
+      "role": "approver",
+      "versions": ["v1.1"],
+      "steps": [
+        { "k": "reject-expand", "t": "点击一条申请的「驳回」展开理由区", "sel": ".reject-btn" },
+        { "k": "reject-reason", "t": "填写驳回理由", "sel": ".reject-reason" },
+        { "k": "reject-confirm", "t": "点击「确认驳回」", "sel": ".reject-confirm-btn" }
+      ],
+      "ac_refs": ["AC-007"]
+    },
+    {
+      "id": "S-04",
+      "title": "成员：查看自己的审批结果",
+      "short": "点本人申请进详情看理由",
+      "goal": "成员视角只见本人申请、无审批按钮；点开被驳回的申请进详情，看状态徽标与驳回理由。",
+      "star": false,
+      "start": "approval-list",
+      "role": "member",
+      "versions": ["v1.1"],
+      "steps": [
+        { "k": "go:detail", "t": "点击本人的一条申请进入详情", "sel": ".request-row" },
+        { "k": "view-reason", "t": "查看状态徽标与驳回理由", "sel": "#detail-reason" }
+      ],
+      "ac_refs": ["AC-008", "AC-010"]
+    },
+    {
+      "id": "S-05",
+      "title": "审批人：空列表引导",
+      "short": "空态文案，点引导回申请页",
+      "goal": "无申请时列表显示空态文案与引导；点引导回到申请页。",
+      "star": false,
+      "start": "approval-list",
+      "role": "approver",
+      "preconditions": { "state": "empty" },
+      "steps": [
+        { "k": "view-empty", "t": "查看空态文案与引导", "sel": "#empty-state" },
+        { "k": "go:apply", "t": "点击「提交第一条申请」回到申请页", "sel": "#empty-cta" }
+      ],
+      "ac_refs": ["AC-009"]
+    }
+  ],
+  "versions": [
+    {
+      "id": "v1.0",
+      "label": "v1.0 基础",
+      "date": "2026-11-10",
+      "base": null,
+      "summary": "请假审批首版：成员提交申请、审批人批准或驳回",
+      "changes": [
+        { "feature": "提交申请", "type": "new", "points": ["成员填写请假类型、起止日期与事由并提交"], "req_refs": ["R-001"] },
+        { "feature": "审批处理", "type": "new", "points": ["审批人批准或驳回申请"], "req_refs": ["R-003"] },
+        { "feature": "列表与状态", "type": "new", "points": ["按状态筛选列表", "状态徽标展示"], "req_refs": ["R-002", "R-004"] }
+      ]
+    },
+    {
+      "id": "v1.1",
+      "label": "v1.1 审批增强",
+      "date": "2026-11-18",
+      "base": "v1.0",
+      "summary": "在 v1.0 上叠加驳回理由与详情页",
+      "changes": [
+        { "feature": "驳回理由", "type": "mod", "points": ["驳回时必填理由", "驳回理由在列表行与详情页展示"], "req_refs": ["R-003"] },
+        { "feature": "申请详情页", "type": "new", "points": ["新增申请详情页，展示完整信息与驳回理由"], "req_refs": ["R-004"] },
+        { "feature": "角色视角", "type": "mod", "points": ["成员仅见本人记录、无审批操作"], "req_refs": ["R-005"] }
+      ]
+    }
+  ]
+}

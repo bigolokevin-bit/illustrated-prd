@@ -1,0 +1,552 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/agentskills/illustrated-prd/spec.schema.json",
+  "title": "illustrated-prd spec",
+  "description": "Single source of truth for an illustrated PRD page (contract v0.3). Embedded in output HTML as <script type=\"application/json\" id=\"prd-spec\"> and optionally shipped as a sidecar spec.json (must be deep-equal). Scenarios are executable acceptance walkthroughs; the template engine renders rail/guide/page-notes from this JSON. All displayed data is illustrative, never an API contract.",
+  "type": "object",
+  "required": [
+    "meta",
+    "data_policy",
+    "tokens",
+    "requirements",
+    "interactions",
+    "acceptance_criteria",
+    "open_questions",
+    "scenarios",
+    "pages",
+    "versions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "meta": {
+      "type": "object",
+      "required": [
+        "title",
+        "version",
+        "source",
+        "scope",
+        "language"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where the PRD came from; plain-text description is fine, URL not required."
+        },
+        "scope": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The single page or flow this file covers."
+        },
+        "language": {
+          "type": "string",
+          "minLength": 2,
+          "description": "Document language code, e.g. zh-CN or en."
+        },
+        "prd_mode": {
+          "enum": [
+            "full",
+            "delta"
+          ],
+          "description": "full = new product PRD (default); delta = renovation of an existing product (pages carry change/entry)."
+        }
+      }
+    },
+    "data_policy": {
+      "const": "illustrative"
+    },
+    "tokens": {
+      "type": "object",
+      "required": [
+        "colors",
+        "spacing",
+        "radius",
+        "font"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "colors": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "spacing": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "radius": {
+          "type": "string"
+        },
+        "font": {
+          "type": "string"
+        }
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "rules",
+          "ui_anchors",
+          "states",
+          "acceptance",
+          "priority",
+          "status"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^R-[0-9]{3}$",
+            "description": "Numbered from R-001 in PRD requirement order (rerun stability)."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ui_anchors": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "CSS selectors into the prototype pane (any page block), e.g. #leave-form."
+          },
+          "states": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Global state ids this requirement participates in; 'default' may be omitted."
+          },
+          "acceptance": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^AC-[0-9]{3}$"
+            }
+          },
+          "priority": {
+            "enum": [
+              "P0",
+              "P1",
+              "P2"
+            ]
+          },
+          "status": {
+            "enum": [
+              "confirmed",
+              "draft",
+              "open"
+            ]
+          }
+        }
+      }
+    },
+    "acceptance_criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "requirement_id",
+          "text"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^AC-[0-9]{3}$"
+          },
+          "requirement_id": {
+            "type": "string",
+            "pattern": "^R-[0-9]{3}$"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          },
+          "manual_only": {
+            "type": "boolean",
+            "description": "true = not walkable in the prototype (e.g. backend-only behavior); must be verified manually. The only E9 coverage exemption."
+          }
+        }
+      }
+    },
+    "interactions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "trigger",
+          "behavior",
+          "requirement_id"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^IX-[0-9]{3}$"
+          },
+          "trigger": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Product language plus selector hint, e.g. 'click #submit-btn'."
+          },
+          "behavior": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What happens after the trigger, in product language. No API paths, no table names."
+          },
+          "requirement_id": {
+            "type": "string",
+            "pattern": "^R-[0-9]{3}$"
+          }
+        }
+      }
+    },
+    "open_questions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "question",
+          "blocking"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^Q-[0-9]{3}$"
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1
+          },
+          "blocking": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Prototype navigation units. Non-old pages need a .proto-page[data-page] block in the HTML; old pages are explicitly out of scope (rail click toasts, no block).",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "change",
+          "entry",
+          "description",
+          "req_refs"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "change": {
+            "enum": [
+              "new",
+              "mod",
+              "old"
+            ]
+          },
+          "entry": {
+            "type": "string",
+            "description": "Entry path from the existing product (e.g. '我的→粉丝'); may be empty in full mode."
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "What this page does / what is kept and changed. For old pages: why it is out of scope."
+          },
+          "req_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^R-[0-9]{3}$"
+            },
+            "description": "Must be empty for old pages; >=1 for non-old pages."
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^v\\d+\\.\\d+$"
+            },
+            "description": "该页适用的版本 id（缺省=全部）；active version 不在其中则 rail 灰显并标 v1.x。"
+          }
+        }
+      }
+    },
+    "roles": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Optional identity chips (demo permissions). Default active role = first entry. Scenarios may reference a role only when roles exist.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "label"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 1,
+      "description": "Executable acceptance walkthroughs, numbered from S-01 in PRD order (rerun stability). The engine resets demo state, applies preconditions, then guides step by step with element hints.",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "short",
+          "goal",
+          "star",
+          "start",
+          "steps",
+          "ac_refs"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^S-[0-9]{2}$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "short": {
+            "type": "string",
+            "minLength": 1,
+            "description": "One-line summary shown in the rail."
+          },
+          "goal": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Business narrative: who / situation / objective."
+          },
+          "star": {
+            "type": "boolean",
+            "description": "Priority acceptance scenario (rail shows ★)."
+          },
+          "start": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "description": "Start page id; must resolve to a non-old page."
+          },
+          "role": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,31}$",
+            "description": "Optional; must resolve to roles[].id."
+          },
+          "preconditions": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "type": "string",
+                "description": "Global state to activate on scenario start; must be in the states union."
+              }
+            }
+          },
+          "steps": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "required": [
+                "k",
+                "t",
+                "sel"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "k": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9:-]{0,63}$",
+                  "description": "Step key, unique within the scenario. 'go:<page-id>' = navigation step auto-completed by the engine; other keys require a literal prdStepDone(\"k\") call in product JS."
+                },
+                "t": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "Human instruction: what to click/do."
+                },
+                "sel": {
+                  "type": "string",
+                  "minLength": 1,
+                  "description": "CSS selector of the element to act on; the hint target. Must match prototype markup (E8)."
+                },
+                "btn": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "description": "Optional demo-helper button rendered for this step (time travel, autofill...). Dispatches prd:helper; product JS must handle the key.",
+                  "required": [
+                    "key",
+                    "label"
+                  ],
+                  "properties": {
+                    "key": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "ac_refs": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^AC-\\d{3}$"
+            },
+            "description": "覆盖的验收标准编号（scenario 级，≥1）"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^v\\d+\\.\\d+$"
+            },
+            "description": "该场景适用的版本 id（缺省=全部）；active version 不在其中则 rail 灰显、点击只 toast。"
+          }
+        }
+      }
+    },
+    "versions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "label",
+          "date",
+          "base",
+          "summary",
+          "changes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^v\\d+\\.\\d+$"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "date": {
+            "type": "string"
+          },
+          "base": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1
+          },
+          "changes": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "feature",
+                "type",
+                "points"
+              ],
+              "properties": {
+                "feature": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "type": {
+                  "enum": [
+                    "new",
+                    "mod",
+                    "removed"
+                  ]
+                },
+                "points": {
+                  "type": "array",
+                  "minItems": 1,
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "req_refs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "^R-\\d{3}$"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
