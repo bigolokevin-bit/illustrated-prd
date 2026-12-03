@@ -2,8 +2,19 @@
 # -*- coding: utf-8 -*-
 """check_prd_proto.py — illustrated-prd 产物检查器（纯 python3 标准库，契约 v0.3）。
 
-契约唯一依据：references/output-contract.md §7（E1–E10 错误、W1–W2 告警），
+契约唯一依据：references/output-contract.md §7（E1–E13、E15 错误、W1–W3 告警），
 结构/ID/属性口径见 §1–5.8，占位符残留口径见 §1.1。
+v0.3.8 扩展（补审查漏网，契约 §7 E11–E15 现行文本）：
+- E11 布局骨架：#doc-splitter 必须是 .layout 直接子元素；.doc-tabs/#doc-outline/
+  #doc-body/#spec-view 必须在 #doc-pane 内；
+- E12 文档结构：doc-section id 唯一、与 #doc-outline 1:1、agent-guide 存在、
+  章节数不少于大纲项数一半；
+- E13 版本引用：requirements[].versions 可解析；versions≥2 时 DOM 不得没有任何
+  data-version/data-version-remove 标注（成员值解析仍由 E10 统一负责，不重复报）；
+- E14 降级为 W3（引擎痕迹 prd:reset/applyRailVersionState/PRD_ENGINE_VERSION）——
+  版本戳可能后落地，先告警不阻塞；版本戳稳定后可把 PRD_ENGINE_VERSION 一项升 E；
+- E15 tokens 一致：产物 :root 与 assets/tokens.css 的 :root 变量名/值一致；
+  tokens.css 默认相对脚本解析（ROOT/assets/tokens.css），缺失时告警跳过。
 
 v0.3.1 扩展（相对 v0.3，契约 §4/§7 E10 现行文本）：
 - E10 增 pages[].versions / scenarios[].versions：存在时必须为数组，每项匹配 ^v\\d+\\.\\d+$
@@ -45,6 +56,7 @@ v0.2 变化（相对 v0.1）：
 
 import argparse
 import json
+import os
 import re
 import sys
 from collections import deque
@@ -87,18 +99,24 @@ CHANGE_TYPE_ENUM = ("new", "mod", "removed")           # 契约 §4 versions[].c
 
 MAX_MSG_PER_RULE = 12  # 文本模式下每条规则最多展示的明细条数
 
+# E15 默认 tokens.css：相对脚本解析（ROOT/assets/tokens.css），产物可能被复制到他处使用
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+ROOT_DIR = os.path.dirname(SCRIPT_DIR)
+DEFAULT_TOKENS_CSS = os.path.join(ROOT_DIR, "assets", "tokens.css")
+
 # ---------------------------------------------------------------- 轻量 DOM
 
 
 class Element(object):
-    __slots__ = ("tag", "attrs", "children", "parent", "texts")
+    __slots__ = ("tag", "attrs", "children", "parent", "texts", "line")
 
-    def __init__(self, tag, attrs, parent):
+    def __init__(self, tag, attrs, parent, line=0):
         self.tag = tag
         self.attrs = attrs
         self.children = []
         self.parent = parent
         self.texts = []
+        self.line = line
 
     def get(self, name):
         return self.attrs.get(name)
@@ -136,7 +154,7 @@ class DomBuilder(HTMLParser):
             key = k.lower()
             if key not in d:  # 重复属性取首个，贴近浏览器行为
                 d[key] = "" if v is None else v
-        el = Element(tag.lower(), d, self.stack[-1])
+        el = Element(tag.lower(), d, self.stack[-1], self.getpos()[0])
         self.stack[-1].children.append(el)
         return el
 
@@ -260,6 +278,12 @@ def describe(el):
         if el.get(a):
             bits.append("[%s=%s]" % (a, el.get(a)))
     return "<" + "".join(bits) + ">"
+
+
+def line_of(raw, needle, start=0):
+    """返回 needle 在 raw 中首次出现的 1-based 行号；找不到返回 0。"""
+    pos = raw.find(needle, start)
+    return raw.count("\n", 0, pos) + 1 if pos >= 0 else 0
 
 # ---------------------------------------------------------------- 简单选择器
 
@@ -1378,6 +1402,152 @@ def rule_e10(dom, spec, sctx, version_errs):
     return res
 
 
+def rule_e11(dom):
+    """E11 布局骨架（契约 §1.3）：splitter 是 .layout 直接子元素，doc 栏四件套在 #doc-pane 内。"""
+    res = RuleResult("E11", "布局骨架")
+    layout = dom.first(lambda e: "layout" in e.classes())
+    splitter = dom.ids.get("doc-splitter")
+    if splitter is None:
+        res.fail("缺少 #doc-splitter（契约 §1.3：.layout 的第 3 个 6px 轨道，位于 proto 与 doc-pane 之间）")
+    elif layout is None:
+        res.fail("缺少 .layout 容器，无法确认 #doc-splitter 的父级（契约 §1 骨架）")
+    elif splitter.parent is not layout:
+        res.fail("第%d行 #doc-splitter 的父元素是 %s，不是 .layout 的直接子元素（契约 §1.3：放进 aside/pane 内不占轨道，会把 #doc-pane 挤进 6px 列）"
+                 % (splitter.line, describe(splitter.parent) if splitter.parent is not None else "(无父级)"))
+
+    doc_pane = dom.ids.get("doc-pane")
+    doc_tabs = dom.first(lambda e: "doc-tabs" in e.classes())
+    targets = [
+        (".doc-tabs", doc_tabs),
+        ("#doc-outline", dom.ids.get("doc-outline")),
+        ("#doc-body", dom.ids.get("doc-body")),
+        ("#spec-view", dom.ids.get("spec-view")),
+    ]
+    for label, el in targets:
+        if el is None:
+            res.fail("缺少 %s（契约 §1 骨架：必须位于 #doc-pane 内）" % label)
+        elif doc_pane is None:
+            res.fail("缺少 #doc-pane，无法确认 %s 归属（先修骨架）" % label)
+        elif not has_ancestor(el, doc_pane):
+            res.fail("第%d行 %s 不在 #doc-pane 内（契约 §1：%s 必须是 #doc-pane 的后代）"
+                     % (el.line, describe(el), label))
+
+    if not res.messages:
+        res.ok("#doc-splitter 是 .layout 直接子元素；.doc-tabs/#doc-outline/#doc-body/#spec-view 均在 #doc-pane 内")
+    return res
+
+
+def rule_e12(dom, spec):
+    """E12 文档结构（契约 §3）：章节 id 唯一、与大纲 1:1、agent-guide 存在、章节数量下限。"""
+    res = RuleResult("E12", "文档结构")
+    doc_body = dom.ids.get("doc-body")
+    outline = dom.ids.get("doc-outline")
+    if doc_body is None:
+        res.fail("缺少 #doc-body，无法校验文档章节（先修 E1/E11）")
+        return res
+
+    sections = [e for e in dom.els
+                if e.tag == "section" and "doc-section" in e.classes() and has_ancestor(e, doc_body)]
+    seen = set()
+    for e in sections:
+        sid = e.get("id")
+        if not sid:
+            res.fail("第%d行 %s 缺 id（契约 §3：每个章节 id=\"doc-<data-doc-id>\"）"
+                     % (e.line, describe(e)))
+            continue
+        if sid in seen:
+            res.fail("第%d行 章节 id 重复：%s（契约 §3：章节 id 必须唯一）" % (e.line, sid))
+            continue
+        seen.add(sid)
+
+    anchors = []
+    if outline is not None:
+        for e in dom.els:
+            if e.tag != "a" or not has_ancestor(e, outline):
+                continue
+            href = e.get("href") or ""
+            if href.startswith("#") and len(href) > 1:
+                anchors.append((href[1:], e))
+    anchor_set = set(t for t, _ in anchors)
+
+    for e in sections:
+        sid = e.get("id")
+        if sid and sid not in anchor_set:
+            res.fail("第%d行 章节 %s 在 #doc-outline 内无对应锚（契约 §3：每个 doc 章节一条大纲链接）"
+                     % (e.line, sid))
+
+    # 1:1 失配：大纲指向不存在的章节。#doc-version-history 由引擎运行期创建，允许静态缺席。
+    for target, e in anchors:
+        if target not in seen and target != "doc-version-history":
+            res.fail("第%d行 大纲锚点 #%s 指向不存在的 doc-section（契约 §3：大纲与章节 1:1；修复：补章节或删链接）"
+                     % (e.line, target))
+
+    has_agent = any((e.get("data-doc-id") == "agent-guide") or (e.get("id") == "doc-agent-guide")
+                    for e in sections)
+    if not has_agent:
+        res.fail("缺少 agent-guide 章节（契约 §3/§6：<section class=\"doc-section\" data-doc-id=\"agent-guide\" id=\"doc-agent-guide\"> 恒在最后）")
+
+    n_sections, n_outline = len(sections), len(anchors)
+    if n_outline and n_sections * 2 < n_outline:
+        res.fail("doc-section 仅 %d 个，少于大纲 %d 项的一半（阈值：2×章节数 ≥ 大纲项数；明显删章节必须拦）"
+                 % (n_sections, n_outline))
+
+    if not res.messages:
+        res.ok("doc-section=%d、大纲锚=%d，id 唯一且 1:1 对齐，agent-guide 存在" % (n_sections, n_outline))
+    return res
+
+
+def rule_e13(dom, spec, sctx):
+    """E13 版本引用（契约 §5.8/§8.10）：requirements[].versions 可解析；多版本产物不得删光版本标注。
+
+    DOM 中 data-version/data-version-remove/data-version-banner 的值解析已由 E10 统一校验，
+    此处不再重复报；本规则补两个缺口：requirements[].versions 引用、双版本以上却无任何标注。
+    """
+    res = RuleResult("E13", "版本引用")
+    if spec is None:
+        res.fail("内嵌 spec 不可用，无法校验版本引用（先修 E1）")
+        return res
+    version_ids = sctx.get("version_ids") or set()
+    declared = sorted(version_ids) if version_ids else "无"
+
+    n_checked = 0
+    for i, r in enumerate(sctx["requirements"]):
+        if "versions" not in r:
+            continue
+        rid = r.get("id")
+        where = "requirements[%d](%s).versions" % (i, rid)
+        ln = line_of(dom.raw, '"id": "%s"' % rid) if isinstance(rid, str) else 0
+        prefix = ("第%d行 " % ln) if ln else ""
+        vers = r.get("versions")
+        if not isinstance(vers, list):
+            res.fail("%s%s 必须是数组（适用版本 id 集合，缺省＝全部版本适用；实际: %s）"
+                     % (prefix, where, _short(vers)))
+            continue
+        for j, v in enumerate(vers):
+            n_checked += 1
+            if not isinstance(v, str) or not RE_VERSION.match(v):
+                res.fail("%s%s[%d]=%s 必须匹配 ^v\\d+\\.\\d+$（契约 §4）"
+                         % (prefix, where, j, json.dumps(v, ensure_ascii=False)))
+                continue
+            if v not in version_ids:
+                res.fail("%s%s[%d]=%s 无法解析到 versions[].id（已声明: %s；修复：指向时间线内的版本 id）"
+                         % (prefix, where, j, json.dumps(v, ensure_ascii=False), declared))
+
+    if len(version_ids) >= 2:
+        markers = [e for e in dom.els
+                   if e.get("data-version") is not None or e.get("data-version-remove") is not None]
+        if not markers:
+            res.fail("versions=%d 但 DOM 中没有任何 data-version/data-version-remove 标注"
+                     "（契约 §5.8/§8.10：删光标注会导致旧版视图出现更晚版本内容；修复：给引入/移除片段打标）"
+                     % len(version_ids))
+
+    if not res.messages:
+        res.ok("requirements 的 versions 引用可解析（%d 项），%d 个版本的 DOM 版本标注齐全"
+               % (n_checked, len(version_ids)))
+    return res
+
+
+
 def rule_w2(dom, spec, sctx):
     """W2 告警：delta 模式改造范围可疑（契约 §7），不阻塞退出码。"""
     res = RuleResult("W2", "改造范围告警")
@@ -1395,6 +1565,90 @@ def rule_w2(dom, spec, sctx):
         res.messages.append("无改造范围告警（非 delta 模式或范围齐备）")
         res.status = "PASS"
     return res
+
+
+def rule_w3(dom):
+    """W3（原 E14）引擎关键行为痕迹，不阻塞退出码。
+
+    契约 §5.4/§5.9 要求场景可重复走查（prd:reset）、rail 版本态（applyRailVersionState）、
+    引擎可溯源（PRD_ENGINE_VERSION）。版本戳可能由另一车道稍后落地，故先做告警；
+    版本戳在 template/golden 稳定后可将 PRD_ENGINE_VERSION 一项升为 E。
+    """
+    res = RuleResult("W3", "引擎关键行为痕迹")
+    markers = [
+        ("prd:reset", "场景重置监听（契约 §5.4：场景可重复走查的前提）"),
+        ("applyRailVersionState", "rail 版本态刷新（契约 §5.2/§5.8）"),
+        ("PRD_ENGINE_VERSION", "引擎版本戳（契约 §5.9：产物可溯源）"),
+    ]
+    missing = [(m, why) for m, why in markers if m not in dom.inline_js]
+    if missing:
+        for m, why in missing:
+            res.warn("契约 JS 块缺少 %s —— %s（修复：从 template.html 原样恢复引擎代码，勿删监听）" % (m, why))
+    else:
+        res.ok("契约 JS 含 prd:reset、applyRailVersionState、PRD_ENGINE_VERSION 三项关键痕迹")
+    return res
+
+
+def extract_root_decls(css_text):
+    """取第一个 :root{...} 块，返回 (decls_ordered_list, raw_body) 或 (None, None)。"""
+    m = re.search(r":root\s*\{(.*?)\}", css_text, re.S)
+    if not m:
+        return None, None
+    body = re.sub(r"/\*.*?\*/", "", m.group(1), flags=re.S)
+    decls = []
+    for part in body.split(";"):
+        decl = part.strip()
+        if not decl or ":" not in decl:
+            continue
+        name, value = decl.split(":", 1)
+        name = name.strip()
+        if name.startswith("--"):
+            decls.append((name, value.strip()))
+    return decls, body
+
+
+def rule_e15(dom, tokens_path=None):
+    """E15 tokens 一致（契约 §1.2/§8.2）：产物 :root 与 assets/tokens.css 变量值一致。"""
+    res = RuleResult("E15", "tokens一致")
+    path = tokens_path or DEFAULT_TOKENS_CSS
+    if not os.path.isfile(path):
+        res.warn("未找到 %s，跳过 :root 品牌 tokens 一致性检查（产物可能被复制到他处使用）" % path)
+        return res
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            css_text = f.read()
+    except OSError as exc:
+        res.warn("无法读取 %s: %s，跳过 tokens 一致性检查" % (path, exc))
+        return res
+
+    ref_pairs, _ = extract_root_decls(css_text)
+    if not ref_pairs:
+        res.warn("%s 中未找到 :root 块，跳过 tokens 一致性检查" % path)
+        return res
+    prod_pairs, _ = extract_root_decls("\n".join(dom.style_texts))
+    if not prod_pairs:
+        res.fail("产物内联 <style> 中未找到 :root 默认 tokens 块（契约 §1.2：与 assets/tokens.css 逐字一致）")
+        return res
+
+    ref = dict(ref_pairs)
+    prod = dict(prod_pairs)
+    missing = [k for k, _ in ref_pairs if k not in prod]
+    extra = [k for k, _ in prod_pairs if k not in ref]
+    changed = [(k, ref[k], prod[k]) for k, _ in ref_pairs if k in prod and ref[k] != prod[k]]
+    if missing:
+        res.fail("产物 :root 缺 tokens.css 变量：%s（契约 §1.2：变量名集合不得增删改）" % missing)
+    if extra:
+        res.fail("产物 :root 多出 tokens.css 未声明的变量：%s（契约 §1.2：变量名集合不得增删改）" % extra)
+    for name, expected, actual in changed:
+        ln = line_of(dom.raw, name + ":")
+        res.fail("%s产物 :root 的 %s=%s 与 assets/tokens.css 的 %s 不一致（契约 §1.2/§8.2：品牌化只换值也要同步 tokens.css 口径）"
+                 % (("第%d行 " % ln) if ln else "", name, actual, expected))
+    if not (missing or extra or changed) and [k for k, _ in ref_pairs] != [k for k, _ in prod_pairs]:
+        res.fail("产物 :root 变量顺序与 assets/tokens.css 不一致（契约 §1.2：整块替换时保持同一顺序与变量名集合）")
+    if not res.messages:
+        res.ok("产物 :root 与 %s 的 %d 个变量名与值逐项一致" % (os.path.basename(path), len(ref_pairs)))
+    return res
+
 
 # ---------------------------------------------------------------- 收集内嵌 spec
 
@@ -1479,8 +1733,13 @@ def run(html_path, sidecar_path, json_out):
         rule_e8(dom, spec, sctx),
         rule_e9(dom, spec, sctx),
         rule_e10(dom, spec, sctx, version_errs),
+        rule_e11(dom),
+        rule_e12(dom, spec),
+        rule_e13(dom, spec, sctx),
+        rule_e15(dom),
         rule_w1(dom, spec, sctx),
         rule_w2(dom, spec, sctx),
+        rule_w3(dom),
     ]
 
     errors = sum(1 for r in results if r.status == "FAIL")

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{TITLE}} · 图文 PRD</title>
+<!-- @@sync:style@@ -->
 <style>
 /* tokens:begin */
 :root {
@@ -69,15 +70,22 @@ a { color: var(--accent); }
 }
 .topbar-title {
   margin: 0;
-  min-width: 0;          /* 允许收缩：长标题走省略号，右侧控件不被挤出视口 */
+  flex: 1 1 auto;
+  min-width: 0;          /* 允许收缩：标题文字走省略号，版本按钮不被裁切 */
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   font-size: 15px;
   font-weight: 600;
-  white-space: nowrap;
+}
+.topbar-title-text {
+  min-width: 0;          /* 只有标题文字参与省略，版本按钮保持可点 */
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .topbar-version {
-  margin-left: var(--space-1);
+  flex: none;
   padding: 2px 8px;
   border: 1px solid transparent;
   border-radius: 999px;
@@ -421,7 +429,7 @@ body.rail-collapsed.doc-collapsed .layout { grid-template-columns: minmax(0, 1fr
 .change-mod { background: var(--warning-soft); color: var(--warning); }
 .change-old { background: var(--surface-2); color: var(--text-muted); }
 
-/* rail 版本态（§5.2）：本版不适用的项灰显＋版本尾标；本版首次引入且非首版 → 标题旁红点 */
+/* rail 版本态（§5.2）：本版不适用的项直接隐藏（hidden＋.v-future 供样式/测试识别），导航静默；本版首次引入且非首版 → 标题旁红点，不追加版本标签 */
 .pane-rail .scen-item.v-future, .pane-rail .page-item.v-future { color: var(--text-muted); opacity: .55; }
 .pane-rail .scen-item.v-future .scen-title,
 .pane-rail .page-item.v-future .page-title { color: var(--text-muted); }
@@ -821,9 +829,18 @@ body.annotate [data-spec-id]::after {
   .prototype, .state-switcher, #scenario-guide, #page-note { padding-left: var(--space-4); padding-right: var(--space-4); }
   #scenario-guide, #page-note { margin-left: var(--space-4); margin-right: var(--space-4); }
 }
+/* ---- 窄屏顶栏（390px 可用：版本切换不被控件遮盖，次要徽标收起）---- */
+@media (max-width: 639px) {
+  .topbar { padding: 0 var(--space-3); gap: var(--space-2); }
+  .topbar-title { font-size: 14px; }
+  .topbar-controls { gap: var(--space-2); }
+  .topbar-controls .data-badge { display: none; }
+  #annotate-toggle, #export-spec { padding: 6px 10px; font-size: 12px; }
+}
 </style>
+<!-- @@end:style@@ -->
 </head>
-<body>
+<body data-engine-version="0.3.8">
 <!-- illustrated-prd output v0.3
   Machine-readable spec: <script type="application/json" id="prd-spec"> (parse its text as JSON).
   IDs: R-xxx requirements, IX-xxx interactions, AC-xxx acceptance, Q-xxx questions, S-xx scenarios; versions[] timeline (meta.version = current).
@@ -831,8 +848,8 @@ body.annotate [data-spec-id]::after {
   Agent reading guide: doc pane section [data-doc-id="agent-guide"].
 -->
 <header class="topbar" data-chrome="true">
-  <h1 class="topbar-title">{{TITLE}}
-    <button id="version-switch" type="button" class="topbar-version" aria-haspopup="true" aria-expanded="false">v{{VERSION}}</button>
+  <h1 class="topbar-title"><span class="topbar-title-text">{{TITLE}}</span>
+    <button id="version-switch" type="button" class="topbar-version" aria-haspopup="true" aria-expanded="false">{{VERSION}}</button>
   </h1>
   <div id="version-panel" class="version-panel" data-chrome="true" hidden></div>
   <div class="topbar-controls">
@@ -919,6 +936,7 @@ body.annotate [data-spec-id]::after {
 <script>
 /* SLOT:product-js */
 </script>
+<!-- @@sync:engine@@ -->
 <script>
 /* 契约 JS：场景引擎 + 锚点双向跳转 + 标注模式 + 状态/角色/页面切换 + 版本切换 + 移动端 Tabs + 大纲滚动，见 §5。全内联，无外部依赖。 */
 /* 引擎在 init 时从内嵌 spec JSON 自渲染 #role-chips / #scenario-nav / #page-nav /
@@ -926,6 +944,7 @@ body.annotate [data-spec-id]::after {
  * 产品示意 JS 块（生成者填）不属于模板，引擎不得依赖它存在。 */
 (function () {
   'use strict';
+  var PRD_ENGINE_VERSION = "0.3.8";
 
   /* ================= 节点与通用工具 ================= */
   function byId(id) { return document.getElementById(id); }
@@ -1233,11 +1252,28 @@ body.annotate [data-spec-id]::after {
     for (var i = 0; i < nodes.length; i++) nodes[i].hidden = nodes[i].getAttribute(attrName) !== value;
   }
 
+  function resetOrphanState() {
+    /* 状态变体归页面所有（§5.3）：导航到不含当前 state 变体的页面时，把状态复位为
+     * default（如 empty 态列表点「去提交申请」进 apply）。default 普适，无需处理。*/
+    var st = curState();
+    if (st === 'default') return;
+    var here = activeBlock();
+    var owns = false;
+    if (here) {
+      try { owns = !!here.querySelector('[data-state-variant="' + st + '"]'); } catch (e) { owns = false; }
+    }
+    if (owns) return;
+    proto.setAttribute('data-active-state', 'default');
+    applyVariants('data-state-variant', 'default');
+    setPressed(stateSwitcher.querySelectorAll('[data-state]'), 'data-state', 'default');
+  }
+
   function showPage(id) {
     if (!id) return;
     proto.setAttribute('data-active-page', id);
     var blocks = proto.querySelectorAll('.proto-page');
     for (var i = 0; i < blocks.length; i++) blocks[i].hidden = attrOf(blocks[i], 'data-page') !== id;
+    resetOrphanState(); /* 目标页不拥有当前 state 变体 → 复位 default，避免空白画布 */
     applyVersionVisibility();                         /* 页面切换后重算版本标记元素（避免残留 hidden）*/
     setPressed(pageNav.querySelectorAll('[data-page-nav]'), 'data-page-nav', id);
     renderPageNote(id);
@@ -1567,7 +1603,7 @@ body.annotate [data-spec-id]::after {
     for (var i = 0; i < idxs.length; i++) if (idxs[i] > activeIdx) return idxs[i];
     return idxs[0];
   }
-  /* rail 版本态：future＝本版不适用（灰显＋版本尾标）；isNew＝本版首次引入且非首版（红点）*/
+  /* rail 版本态：future＝本版不适用（直接隐藏、导航静默，不追加版本标签）；isNew＝本版首次引入且非首版（红点）*/
   function railVersionState(item) {
     var out = { future: false, tag: '', isNew: false };
     var idx = curVersionIdx();
@@ -1613,7 +1649,7 @@ body.annotate [data-spec-id]::after {
       }
     }
   }
-  /* 当前页在本版不适用 → 回到第一个本版可用的非 old 页（避免停留在灰显页上）*/
+  /* 当前页在本版不适用 → 回到第一个本版可用的非 old 页（避免停留在本版不适用的页面上）*/
   function guardActivePage() {
     var p = pageById(curPage());
     if (!p || !railVersionState(p).future) return;
@@ -2178,9 +2214,15 @@ body.annotate [data-spec-id]::after {
 
   var splitterDrag = null;
   function docWidthFrom(x) {
+    var RAIL_AND_SPLITTER = 226; /* --rail-w 220 + splitter 6 */
+    var PROTO_MIN = 300;         /* 原型在桌面三栏下至少保留 300px */
+    var maxDoc = Math.min(720, window.innerWidth - 460); /* 文档上限 */
+    var byProto = window.innerWidth - RAIL_AND_SPLITTER - PROTO_MIN;
+    if (byProto < 320) byProto = 320; /* 视口过小：退回 320（splitter 在窄屏已隐藏）*/
+    if (maxDoc > byProto) maxDoc = byProto;
     var w = window.innerWidth - x;
+    if (w > maxDoc) w = maxDoc;
     if (w < 320) w = 320;
-    if (w > 720) w = 720;
     return w;
   }
   if (docSplitter) {
@@ -2372,5 +2414,6 @@ body.annotate [data-spec-id]::after {
   init();
 })();
 </script>
+<!-- @@end:engine@@ -->
 </body>
 </html>

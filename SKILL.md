@@ -4,7 +4,7 @@ description: Turn a PRD into a single-file offline HTML page with a left rail of
 license: Apache-2.0
 compatibility: Requires python3 (stdlib only) for the checker. Output HTML is fully offline. Optional browser/screenshot tooling for visual self-check.
 metadata:
-  version: "0.3.7"
+  version: "0.3.8"
 ---
 
 # Illustrated PRD
@@ -37,10 +37,12 @@ Any text PRD: Markdown, plain text, or cloud-doc export. If there is no PRD text
 |---|---|---|
 | S1 | **Lock scope.** Read the PRD text; confirm the single target page or flow for this run. Ask whether this PRD builds on a prior version of the same artifact and where that artifact is; if so plan `versions[]` and version-tag the UI. No PRD text → distill a requirement list, confirm with user first. | Scope confirmed. One page/flow per file; version lineage known. |
 | S2 | **Build `spec.json`** — the single source of truth, in this order: `requirements` (R-xxx) + `acceptance_criteria` (AC-xxx) → `pages` (navigation units, new/mod/old) → `scenarios` (S-xx, walkthrough steps derived from the ACs) → `versions` (vX.Y timeline, per-version `changes`; only when it builds on a prior version) → `interactions` (IX-xxx), `roles` (optional), `open_questions` (Q-xxx), `meta`, `tokens`. Structure: `assets/spec.schema.json`; semantics: `references/output-contract.md` §4. Ambiguities go to `open_questions`; ACs that cannot be walked in a prototype get `manual_only: true` — never invent interactions. | Valid spec.json; every AC covered by a scenario or manual_only. |
-| S3 | **Generate the HTML from the template.** Copy `assets/template.html`, fill its placeholders and SLOTs (contract §1.1): prototype page blocks, doc sections, outline, product JS, embedded JSON. The engine renders the rail, state switcher, scenario guide and page notes from the JSON — do not fill those containers. Template-first filling — do not redraw the shell freehand. Doc pane format: `references/prd-format.md`. | One self-contained HTML; embedded JSON deep-equal to spec.json; product JS fulfils contract §5.7. |
+| S3 | **Generate the HTML from the template.** Copy `assets/template.html`, fill its placeholders and SLOTs (contract §1.1): prototype page blocks, doc sections, outline, product JS, embedded JSON. The engine renders the rail, state switcher, scenario guide and page notes from the JSON — do not fill those containers. Template-first filling — do not redraw the shell freehand. Doc pane format: `references/prd-format.md`. **Do-not-touch zones:** content between the sync markers (`tokens:begin/end`, `@@sync:style@@`, `@@sync:engine@@`), the pre-filled `agent-guide` section, and every engine-rendered container; only the brand tokens block may change (variable names unchanged, contract §9). | One self-contained HTML; embedded JSON deep-equal to spec.json; product JS fulfils contract §5.7; `python3 scripts/sync_assets.py --check --golden <output.html>` shows `style` and `engine` identical to the template (default-brand output: all three blocks identical). |
 | S4 | **Run the checker.** `python3 scripts/check_prd_proto.py <output.html> --spec <spec.json>`. Fix every E-level failure and rerun. | **exit 0 required before delivery.** |
 | S5 | **Optional visual self-check.** If the host has browser/screenshot tooling: render, screenshot, verify three-column layout, no overflow, anchors and annotation mode work; **walk at least one starred scenario end to end** (hints land on visible elements, progress advances, completion shows, restart replays cleanly). With more than one version, also switch a version and check that the rail hides items outside the active version, the prototype banner, and the doc version-history plus requirement-card highlights. No tooling → skip gracefully and say so in the delivery report. | Screenshot evidence or an explicit "skipped: no browser tooling". |
 | S6 | **Deliver.** Save the HTML (optionally the spec.json sidecar). Report: file path(s), checker result line, open questions that need the user's answer. Delivery channel is the host's business — this skill binds to no platform. | Files on disk + report. |
+
+**Repository maintenance (any edit to `assets/template.html`, the engine or the checker):** run `python3 scripts/sync_assets.py --check` (template ↔ golden, three blocks byte-identical) and `python3 scripts/fixtures/run_fixtures.py` (checker fixtures must stay green: `FIXTURES OK 13/13`). Never release with either red — the checker's own regressions are invisible from a single artifact run.
 
 ## Output contract (summary)
 
@@ -65,17 +67,18 @@ python3 scripts/check_prd_proto.py output.html --spec spec.json
 ```
 
 - exit **0** → `PRD-PROTO OK requirements=N interactions=M scenarios=S pages=P warnings=K` → deliverable.
-- exit **1** → E-level violations listed per rule: E1 structure/fact source, E2 requirement coverage, E3 orphan anchors, E4 interactions without spec entries, E5 illustrative-data discipline, E6 offline single file, **E7 scenario/page integrity, E8 step reachability (selectors hit markup; every action step has a literal `prdStepDone` hook; helper keys handled), E9 scenario↔AC coverage (every AC walked or `manual_only`), E10 version integrity (ordered timeline, base chain, per-version changes, `data-version` tags, and page/scenario `versions` refs)**. Fix and rerun; never deliver red.
-- exit **2** → usage/file error. Warnings (W1: missing 0-tldr or acceptance; W2: delta-mode sanity) do not block but should be fixed.
+- exit **1** → E-level violations listed per rule: E1 structure/fact source, E2 requirement coverage, E3 orphan anchors, E4 interactions without spec entries, E5 illustrative-data discipline, E6 offline single file, **E7 scenario/page integrity, E8 step reachability (selectors hit markup; every action step has a literal `prdStepDone` hook; helper keys handled), E9 scenario↔AC coverage (every AC walked or `manual_only`), E10 version integrity (ordered timeline, base chain, per-version changes, `data-version` tags, and page/scenario `versions` refs), E11 layout skeleton (splitter is a direct child of `.layout`; doc tabs/outline/body/spec view live inside `#doc-pane`), E12 doc structure (unique section ids, outline correspondence, `agent-guide` present, section-count floor), E13 version refs (any `requirements[].versions` resolves; ≥2 versions still carry `data-version` markers), E15 token parity (artifact `:root` matches `assets/tokens.css`)**. Fix and rerun; never deliver red.
+- exit **2** → usage/file error. Warnings (W1: missing 0-tldr or acceptance; W2: delta-mode sanity; W3: missing `prd:reset` / `applyRailVersionState` / `PRD_ENGINE_VERSION` engine traces) do not block but should be fixed. E14 is folded into W3 and is not reported separately.
 - `--json` for a machine-readable report.
 
 ## Discipline
 
 - **Single source of truth**: spec.json first; all panes and the engine derive from it; embedded JSON and sidecar must be deep-equal.
 - **No invented requirements or interactions**: unclear PRD points go to `open_questions` (mark `blocking` when they gate implementation); ACs that cannot be walked get `manual_only`. Do not guess.
+- **No AC in the PRD — decision tree**: an empty AC list is legal for E9 (it only checks coverage of ACs that exist), but a walkthrough with no acceptance point is a weak deliverable. In order: (1) derive at least one AC from each requirement's description and confirm it with the user; (2) if the requirement truly cannot be walked (backend-only, permissions, timing), record the AC with `manual_only: true`; (3) only if neither is possible, leave `acceptance` empty and say so in the delivery report. Never invent interactions just to manufacture a walkable AC.
 - **Product-spec level only**: what / why / for whom / what counts as done. No table names, class names, API paths, or algorithms in requirements or interaction behaviors.
-- **Scenario quality**: steps are real, walkable interaction sequences in business language; every action step has a `prdStepDone` hook; product JS restores the demo baseline on `prd:reset` so scenarios replay cleanly.
-- **Scope discipline**: one page or flow per file. Multi-page product = multiple HTML files + an index page, sharing the same design tokens. `pages[]` inside one file are navigation units of that page/flow, never a whole site.
+- **Scenario quality**: steps are real, walkable interaction sequences in business language; every action step has a `prdStepDone` hook; product JS restores the demo baseline on `prd:reset` so scenarios replay cleanly. **View/confirm steps** (open a detail page, look at the empty state, confirm a banner) have no click to hook: product JS must observe the engine and call `prdStepDone` — the golden sample uses a `MutationObserver` on `#prototype`'s `data-active-page` / `data-active-state` / `data-active-version` (attributeFilter), plus one `prd:scenario-start` fallback because re-entering the same state does not change the attribute; value polling is the no-MutationObserver equivalent.
+- **Scope discipline**: one page or flow per file — "one page or flow" means **one independently reviewable user-goal loop**: a reviewer can judge it complete without opening another file. Multi-page product = multiple HTML files + an index page, sharing the same design tokens. `pages[]` inside one file are navigation units of that page/flow, never a whole site. The golden sample's apply + approval-list + detail is one loop (submit → approve/reject → inspect), not three files.
 - **Template-first**: fill the shell; keep contract IDs/attribute names verbatim; never hand-write engine-rendered containers; brand by replacing the tokens block (variable names unchanged) and mirroring it in spec.json.
 - **Language**: artifact language follows the PRD; engine chrome strings auto-select zh/en; IDs and attribute names never change.
 - **Rerun stability**: R/AC/Q IDs numbered in PRD order; scenario IDs from S-01 in PRD order. Page/role slugs, IX numbers and anchor names are run-local. On a rerun of the same PRD, compare: R/AC/Q/S ID set stability, 100% section coverage, and record the human-edit volume against the previous run.
@@ -101,6 +104,8 @@ references/agent-reading-guide.md  full reading guide for development-side agent
 assets/template.html             the shell to fill (layout + styles + scenario engine + contract JS)
 assets/spec.schema.json          spec.json JSON Schema
 assets/tokens.css                default design tokens — Seakoi Design values, brand-overridable (template :root mirrors this verbatim)
-scripts/check_prd_proto.py       stdlib-only checker (E1–E9, W1–W2)
+scripts/check_prd_proto.py       stdlib-only checker (E1–E13, E15; W1–W3)
+scripts/sync_assets.py           template ↔ golden block sync (--check / --write)
+scripts/fixtures/                checker self-tests (run_fixtures.py, 13 mutants)
 examples/leave-approval/         golden example: PRD.md + spec.json + output.html
 ```

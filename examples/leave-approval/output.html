@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>团队请假审批（多页流程） · 图文 PRD</title>
+<!-- @@sync:style@@ -->
 <style>
 /* tokens:begin */
 :root {
@@ -69,15 +70,22 @@ a { color: var(--accent); }
 }
 .topbar-title {
   margin: 0;
-  min-width: 0;          /* 允许收缩：长标题走省略号，右侧控件不被挤出视口 */
+  flex: 1 1 auto;
+  min-width: 0;          /* 允许收缩：标题文字走省略号，版本按钮不被裁切 */
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   font-size: 15px;
   font-weight: 600;
-  white-space: nowrap;
+}
+.topbar-title-text {
+  min-width: 0;          /* 只有标题文字参与省略，版本按钮保持可点 */
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .topbar-version {
-  margin-left: var(--space-1);
+  flex: none;
   padding: 2px 8px;
   border: 1px solid transparent;
   border-radius: 999px;
@@ -421,7 +429,7 @@ body.rail-collapsed.doc-collapsed .layout { grid-template-columns: minmax(0, 1fr
 .change-mod { background: var(--warning-soft); color: var(--warning); }
 .change-old { background: var(--surface-2); color: var(--text-muted); }
 
-/* rail 版本态（§5.2）：本版不适用的项灰显＋版本尾标；本版首次引入且非首版 → 标题旁红点 */
+/* rail 版本态（§5.2）：本版不适用的项直接隐藏（hidden＋.v-future 供样式/测试识别），导航静默；本版首次引入且非首版 → 标题旁红点，不追加版本标签 */
 .pane-rail .scen-item.v-future, .pane-rail .page-item.v-future { color: var(--text-muted); opacity: .55; }
 .pane-rail .scen-item.v-future .scen-title,
 .pane-rail .page-item.v-future .page-title { color: var(--text-muted); }
@@ -821,9 +829,18 @@ body.annotate [data-spec-id]::after {
   .prototype, .state-switcher, #scenario-guide, #page-note { padding-left: var(--space-4); padding-right: var(--space-4); }
   #scenario-guide, #page-note { margin-left: var(--space-4); margin-right: var(--space-4); }
 }
+/* ---- 窄屏顶栏（390px 可用：版本切换不被控件遮盖，次要徽标收起）---- */
+@media (max-width: 639px) {
+  .topbar { padding: 0 var(--space-3); gap: var(--space-2); }
+  .topbar-title { font-size: 14px; }
+  .topbar-controls { gap: var(--space-2); }
+  .topbar-controls .data-badge { display: none; }
+  #annotate-toggle, #export-spec { padding: 6px 10px; font-size: 12px; }
+}
 </style>
+<!-- @@end:style@@ -->
 </head>
-<body>
+<body data-engine-version="0.3.8">
 <!-- illustrated-prd output v0.3
   Machine-readable spec: <script type="application/json" id="prd-spec"> (parse its text as JSON).
   IDs: R-xxx requirements, IX-xxx interactions, AC-xxx acceptance, Q-xxx questions, S-xx scenarios; versions[] timeline (meta.version = current).
@@ -831,7 +848,7 @@ body.annotate [data-spec-id]::after {
   Agent reading guide: doc pane section [data-doc-id="agent-guide"].
 -->
 <header class="topbar" data-chrome="true">
-  <h1 class="topbar-title">团队请假审批（多页流程）
+  <h1 class="topbar-title"><span class="topbar-title-text">团队请假审批（多页流程）</span>
     <button id="version-switch" type="button" class="topbar-version" aria-haspopup="true" aria-expanded="false">v1.1</button>
   </h1>
   <div id="version-panel" class="version-panel" data-chrome="true" hidden></div>
@@ -1012,11 +1029,11 @@ body.annotate [data-spec-id]::after {
     <div class="role-group">
       <p class="group-label" data-role-variant="member">我的申请（成员 · 李四 本人，无审批操作）</p>
       <div class="list-member" data-role-variant="member" data-spec-id="R-005">
-        <div class="request-row" data-id="1" data-spec-id="R-002" data-interaction="IX-007">
+        <div class="request-row" data-id="1" data-status="pending" data-spec-id="R-002" data-interaction="IX-007">
           <div class="row-top"><strong>李四</strong><span class="subtle">· 事假</span><span class="status-badge st-pending" data-spec-id="R-004">审批中</span></div>
           <p class="row-meta">2026-11-21 至 2026-11-21 · 1 天 · 提交于 2026-11-18 14:05</p>
         </div>
-        <div class="request-row" data-id="4" data-spec-id="R-002" data-interaction="IX-007">
+        <div class="request-row" data-id="4" data-status="rejected" data-spec-id="R-002" data-interaction="IX-007">
           <div class="row-top"><strong>李四</strong><span class="subtle">· 病假</span><span class="status-badge st-rejected" data-spec-id="R-004">已驳回</span></div>
           <p class="row-meta">2026-11-10 至 2026-11-10 · 1 天 · 提交于 2026-11-09 18:40</p>
           <p class="reject-note" data-version="v1.1">驳回理由：当日有发布值班，请调整日期</p>
@@ -1026,7 +1043,7 @@ body.annotate [data-spec-id]::after {
     <div class="role-group">
       <p class="group-label" data-role-variant="approver">团队全部申请（审批人视角，按提交时间倒序）</p>
       <div class="list-approver" data-role-variant="approver" data-spec-id="R-005">
-        <div class="request-row" data-id="1" data-spec-id="R-002" data-interaction="IX-007">
+        <div class="request-row" data-id="1" data-status="pending" data-spec-id="R-002" data-interaction="IX-007">
           <div class="row-top"><strong>李四</strong><span class="subtle">· 事假</span><span class="status-badge st-pending" data-spec-id="R-004">审批中</span></div>
           <p class="row-meta">2026-11-21 至 2026-11-21 · 1 天 · 提交于 2026-11-18 14:05</p>
           <div class="row-actions">
@@ -1040,11 +1057,11 @@ body.annotate [data-spec-id]::after {
             </div>
           </div>
         </div>
-        <div class="request-row" data-id="2" data-spec-id="R-002" data-interaction="IX-007">
+        <div class="request-row" data-id="2" data-status="approved" data-spec-id="R-002" data-interaction="IX-007">
           <div class="row-top"><strong>张三</strong><span class="subtle">· 年假</span><span class="status-badge st-approved" data-spec-id="R-004">已批准</span></div>
           <p class="row-meta">2026-11-24 至 2026-11-25 · 2 天 · 提交于 2026-11-18 09:20</p>
         </div>
-        <div class="request-row" data-id="3" data-spec-id="R-002" data-interaction="IX-007">
+        <div class="request-row" data-id="3" data-status="pending" data-spec-id="R-002" data-interaction="IX-007">
           <div class="row-top"><strong>王五</strong><span class="subtle">· 事假</span><span class="status-badge st-pending" data-spec-id="R-004">审批中</span></div>
           <p class="row-meta">2026-11-22 至 2026-11-22 · 1 天 · 提交于 2026-11-17 10:00</p>
           <div class="row-actions">
@@ -1058,7 +1075,7 @@ body.annotate [data-spec-id]::after {
             </div>
           </div>
         </div>
-        <div class="request-row" data-id="4" data-spec-id="R-002" data-interaction="IX-007">
+        <div class="request-row" data-id="4" data-status="rejected" data-spec-id="R-002" data-interaction="IX-007">
           <div class="row-top"><strong>李四</strong><span class="subtle">· 病假</span><span class="status-badge st-rejected" data-spec-id="R-004">已驳回</span></div>
           <p class="row-meta">2026-11-10 至 2026-11-10 · 1 天 · 提交于 2026-11-09 18:40</p>
           <p class="reject-note" data-version="v1.1">驳回理由：当日有发布值班，请调整日期</p>
@@ -1091,14 +1108,15 @@ body.annotate [data-spec-id]::after {
   </div>
   <div id="detail-card" class="panel detail-card" data-spec-id="R-004">
     <dl class="detail-kv">
-      <dt>申请人</dt><dd>李四</dd>
-      <dt>请假类型</dt><dd>病假</dd>
-      <dt>起止日期</dt><dd>2026-11-10 至 2026-11-10</dd>
-      <dt>天数</dt><dd>1 天</dd>
-      <dt>提交时间</dt><dd>2026-11-09 18:40</dd>
-      <dt>状态</dt><dd><span class="status-badge st-rejected" data-spec-id="R-004">已驳回</span></dd>
+      <dt>申请人</dt><dd id="detail-applicant">李四</dd>
+      <dt>请假类型</dt><dd id="detail-type">病假</dd>
+      <dt>起止日期</dt><dd id="detail-dates">2026-11-10 至 2026-11-10</dd>
+      <dt>天数</dt><dd id="detail-days">1 天</dd>
+      <dt>提交时间</dt><dd id="detail-submitted">2026-11-09 18:40</dd>
+      <dt>状态</dt><dd><span id="detail-status" class="status-badge st-rejected" data-spec-id="R-004">已驳回</span></dd>
+      <dt>审批链</dt><dd id="detail-chain">李四 提交 → 主管 已驳回</dd>
     </dl>
-    <div class="detail-reason-box" data-version="v1.1">
+    <div id="detail-reason-box" class="detail-reason-box" data-version="v1.1">
       <span class="field-label">驳回理由</span>
       <p id="detail-reason" class="detail-reason" data-version="v1.1">当日有发布值班，请调整日期</p>
     </div>
@@ -1171,7 +1189,7 @@ body.annotate [data-spec-id]::after {
       <tr data-version="v1.1"><td>申请详情页</td><td><code>detail</code></td><td>新增</td><td>审批列表页 → 点击某条申请</td><td>单条申请的完整信息、状态徽标与驳回理由。</td></tr>
     </tbody>
   </table>
-  <p data-version="v1.1">版本标注：申请详情页整页自 v1.1 起提供（<code>pages[].versions</code>），切到 v1.0 时左栏该页与「成员：查看自己的审批结果」场景灰显并标 <code>v1.1</code>，点击只提示；驳回理由输入与确认（<code>textarea.reject-reason</code>、<code>.reject-confirm-btn</code>）、列表已驳回行的理由条、详情页驳回理由区（<code>#detail-reason</code>）同样自 v1.1 起存在，其余骨架、表单、列表与详情基本信息自 v1.0 起即存在。逐版本变更见「版本历史」（引擎按 spec 渲染）。</p>
+  <p data-version="v1.1">版本标注：申请详情页整页自 v1.1 起提供（<code>pages[].versions</code>），切到 v1.0 时左栏该页与「成员：查看自己的审批结果」场景直接隐藏（本版不适用项不展示），指向它们的导航静默不生效；驳回理由输入与确认（<code>textarea.reject-reason</code>、<code>.reject-confirm-btn</code>）、列表已驳回行的理由条、详情页驳回理由区（<code>#detail-reason</code>）同样自 v1.1 起存在，其余骨架、表单、列表与详情基本信息自 v1.0 起即存在。逐版本变更见「版本历史」（引擎按 spec 渲染）。</p>
   <p class="req-card-label">范围外</p>
   <ul>
     <li>登录与权限体系（原型以左栏身份切换演示）。</li>
@@ -1589,7 +1607,7 @@ body.annotate [data-spec-id]::after {
       "role": "member",
       "versions": ["v1.1"],
       "steps": [
-        { "k": "go:detail", "t": "点击本人的一条申请进入详情", "sel": ".request-row" },
+        { "k": "go:detail", "t": "点击本人的一条申请进入详情", "sel": ".request-row[data-status=\"rejected\"]" },
         { "k": "view-reason", "t": "查看状态徽标与驳回理由", "sel": "#detail-reason" }
       ],
       "ac_refs": ["AC-008", "AC-010"]
@@ -1605,7 +1623,7 @@ body.annotate [data-spec-id]::after {
       "preconditions": { "state": "empty" },
       "steps": [
         { "k": "view-empty", "t": "查看空态文案与引导", "sel": "#empty-state" },
-        { "k": "go:apply", "t": "点击「提交第一条申请」回到申请页", "sel": "#empty-cta" }
+        { "k": "go:apply", "t": "点击「去提交申请」回到申请页", "sel": "#empty-cta" }
       ],
       "ac_refs": ["AC-009"]
     }
@@ -1711,7 +1729,7 @@ body.annotate [data-spec-id]::after {
 
   /* ---------------- 列表渲染（真实前端状态变更，操作内存数组） ---------------- */
   function rowHtml(it, withActions) {
-    var s = '<div class="request-row" data-id="' + esc(it.id) + '" data-spec-id="R-002" data-interaction="IX-007">';
+    var s = '<div class="request-row" data-id="' + esc(it.id) + '" data-status="' + esc(it.status) + '" data-spec-id="R-002" data-interaction="IX-007">';
     s += '<div class="row-top"><strong>' + esc(it.applicant) + '</strong><span class="subtle">· ' + esc(it.type) + '</span>';
     s += '<span class="status-badge st-' + esc(it.status) + '" data-spec-id="R-004">' + STATUS_TEXT[it.status] + '</span></div>';
     s += '<p class="row-meta">' + esc(it.start) + ' 至 ' + esc(it.end) + ' · ' + esc(it.days) + ' · 提交于 ' + esc(it.submitted) + '</p>';
@@ -1746,6 +1764,38 @@ body.annotate [data-spec-id]::after {
     }
     if (aBlock) aBlock.innerHTML = a.join('');
     if (mBlock) mBlock.innerHTML = m.join('');
+  }
+
+  /* ---------------- 申请详情（R-004：按所点行填充，四行内容互不相同） ---------------- */
+  var detailHasReason = false; /* 当前详情是否展示了可见驳回理由（S-04 判定用）*/
+  function setText(id, text) {
+    var n = document.getElementById(id);
+    if (n) n.textContent = text;
+  }
+  function renderDetail(id) {
+    var it = findItem(id);
+    if (!it) return;
+    setText('detail-applicant', it.applicant);
+    setText('detail-type', it.type);
+    setText('detail-dates', it.start + ' 至 ' + it.end);
+    setText('detail-days', it.days);
+    setText('detail-submitted', it.submitted);
+    var badge = document.getElementById('detail-status');
+    if (badge) {
+      badge.className = 'status-badge st-' + it.status;
+      badge.textContent = STATUS_TEXT[it.status];
+    }
+    var tail = it.status === 'approved' ? '主管 已批准' : (it.status === 'rejected' ? '主管 已驳回' : '主管 待审批');
+    setText('detail-chain', it.applicant + ' 提交 → ' + tail);
+    var box = document.getElementById('detail-reason-box');
+    var rejected = it.status === 'rejected' && !!it.reason;
+    detailHasReason = rejected;
+    if (box) {
+      box.hidden = !rejected;
+      /* 引擎 applyVersionVisibility 会按 data-version 重算 hidden，用内联 display 保持“非驳回行无理由区” */
+      box.style.display = rejected ? '' : 'none';
+    }
+    if (rejected) setText('detail-reason', it.reason);
   }
 
   /* ---------------- 审批操作（R-003：批准 / 驳回，事件委托可跨重渲染） ---------------- */
@@ -1791,7 +1841,10 @@ body.annotate [data-spec-id]::after {
     var panel = btn.closest('.reject-panel');
     var errEl = panel ? panel.querySelector('.panel-error') : null;
     if (!reason || reason.length > 100) {
-      if (errEl) errEl.hidden = false; /* AC-007：未填理由不可确认，不标记完成 */
+      if (errEl) { /* AC-007：空理由与超长理由分别提示，均不可确认、不标记完成 */
+        errEl.textContent = !reason ? '请填写驳回理由' : '驳回理由不超过 100 字';
+        errEl.hidden = false;
+      }
       return;
     }
     if (errEl) errEl.hidden = true;
@@ -1814,13 +1867,19 @@ body.annotate [data-spec-id]::after {
       }
       if (node.closest('.approve-btn')) { approve(node.closest('.approve-btn')); return; }
       if (node.closest('.reject-btn')) { openRejectPanel(node.closest('.reject-btn')); return; }
-      if (node.closest('.request-row') && !isV10()) window.prdNavigate('detail'); /* IX-007：行点击进详情（v1.0 无详情页）*/
+      if (node.closest('.request-row') && !isV10()) { /* IX-007：行点击进详情（v1.0 无详情页）*/
+        var row = node.closest('.request-row');
+        window.prdNavigate('detail');
+        renderDetail(row.getAttribute('data-id')); /* 按所点行填充详情，四行内容互不相同 */
+      }
     });
     listEl.addEventListener('input', function (e) {
       var ta = e.target && e.target.closest ? e.target.closest('.reject-reason') : null;
       if (!ta) return;
       var row = rowOf(ta);
       if (row) drafts[row.getAttribute('data-id')] = ta.value;
+      var panelErr = ta.closest('.reject-panel') ? ta.closest('.reject-panel').querySelector('.panel-error') : null;
+      if (panelErr) panelErr.hidden = true; /* 修正输入后清除同字段错误提示 */
       prdStepDone('reject-reason');
     });
   }
@@ -1845,9 +1904,25 @@ body.annotate [data-spec-id]::after {
     setErr('date', '');
     setErr('reason', '');
   }
-  if (typeEl) typeEl.addEventListener('change', function () { prdStepDone('fill-type'); });
-  if (startEl) startEl.addEventListener('input', function () { prdStepDone('fill-dates'); });
-  if (reasonEl) reasonEl.addEventListener('input', function () { prdStepDone('fill-reason'); });
+  /* S-01 判定读当前字段值，而非等 change 事件（默认已选事假时 change 不触发）。*/
+  function typeChosen() { return !!(typeEl && String(typeEl.value || '') !== ''); }
+  function datesChosen() {
+    if (!startEl || !endEl) return false;
+    var s = startEl.value || '';
+    var e = endEl.value || '';
+    return !!s && !!e && e >= s; /* 开始与结束都合法才算完成 */
+  }
+  function syncApplySteps() {
+    if (typeChosen()) prdStepDone('fill-type');
+    if (datesChosen()) prdStepDone('fill-dates');
+  }
+  if (typeEl) {
+    typeEl.addEventListener('change', syncApplySteps);
+    typeEl.addEventListener('input', syncApplySteps);
+  }
+  if (startEl) startEl.addEventListener('input', function () { setErr('date', ''); syncApplySteps(); });
+  if (endEl) endEl.addEventListener('input', function () { setErr('date', ''); syncApplySteps(); });
+  if (reasonEl) reasonEl.addEventListener('input', function () { setErr('reason', ''); prdStepDone('fill-reason'); });
   var submitBtn = document.getElementById('submit-btn');
   if (submitBtn) submitBtn.addEventListener('click', function () {
     var start = startEl.value || '';
@@ -1887,13 +1962,17 @@ body.annotate [data-spec-id]::after {
     seq = 0;
     if (filterEl) filterEl.value = 'all';
     clearForm();
-    /* detail 页为静态示意（李四已驳回那条），本身即基线，无需额外复位。 */
+    /* detail 页复位：清掉上一次选择，不提前展示驳回理由（S-04 需用户自己点开已驳回行）。*/
+    detailHasReason = false;
+    var rbox = document.getElementById('detail-reason-box');
+    if (rbox) { rbox.hidden = true; rbox.style.display = 'none'; }
     renderLists();
   });
   /* prd:scenario-start：本样无需特殊预置；仅兜底 S-05 重复开始时状态未变化、
    * 观察器不再触发的情形——进入空态即视为完成「查看空态」步。 */
   document.addEventListener('prd:scenario-start', function (e) {
     var sc = e && e.detail && e.detail.scenario;
+    if (sc && sc.id === 'S-01') syncApplySteps(); /* 默认已选事假：进入该步即满足，不等 change */
     if (sc && sc.id === 'S-05') prdStepDone('view-empty');
   });
   /* prd:helper：本样 scenarios 未声明任何 btn 辅助按钮，空实现即可。 */
@@ -1909,7 +1988,7 @@ body.annotate [data-spec-id]::after {
           drafts = {};
           renderLists();
         }
-        if (name === 'data-active-page' && proto.getAttribute('data-active-page') === 'detail') prdStepDone('view-reason');
+        if (name === 'data-active-page' && proto.getAttribute('data-active-page') === 'detail' && detailHasReason) prdStepDone('view-reason');
         if (name === 'data-active-state' && proto.getAttribute('data-active-state') === 'empty') prdStepDone('view-empty');
       }
     });
@@ -1921,6 +2000,7 @@ body.annotate [data-spec-id]::after {
   renderLists();
 })();
 </script>
+<!-- @@sync:engine@@ -->
 <script>
 /* 契约 JS：场景引擎 + 锚点双向跳转 + 标注模式 + 状态/角色/页面切换 + 版本切换 + 移动端 Tabs + 大纲滚动，见 §5。全内联，无外部依赖。 */
 /* 引擎在 init 时从内嵌 spec JSON 自渲染 #role-chips / #scenario-nav / #page-nav /
@@ -1928,6 +2008,7 @@ body.annotate [data-spec-id]::after {
  * 产品示意 JS 块（生成者填）不属于模板，引擎不得依赖它存在。 */
 (function () {
   'use strict';
+  var PRD_ENGINE_VERSION = "0.3.8";
 
   /* ================= 节点与通用工具 ================= */
   function byId(id) { return document.getElementById(id); }
@@ -2235,11 +2316,28 @@ body.annotate [data-spec-id]::after {
     for (var i = 0; i < nodes.length; i++) nodes[i].hidden = nodes[i].getAttribute(attrName) !== value;
   }
 
+  function resetOrphanState() {
+    /* 状态变体归页面所有（§5.3）：导航到不含当前 state 变体的页面时，把状态复位为
+     * default（如 empty 态列表点「去提交申请」进 apply）。default 普适，无需处理。*/
+    var st = curState();
+    if (st === 'default') return;
+    var here = activeBlock();
+    var owns = false;
+    if (here) {
+      try { owns = !!here.querySelector('[data-state-variant="' + st + '"]'); } catch (e) { owns = false; }
+    }
+    if (owns) return;
+    proto.setAttribute('data-active-state', 'default');
+    applyVariants('data-state-variant', 'default');
+    setPressed(stateSwitcher.querySelectorAll('[data-state]'), 'data-state', 'default');
+  }
+
   function showPage(id) {
     if (!id) return;
     proto.setAttribute('data-active-page', id);
     var blocks = proto.querySelectorAll('.proto-page');
     for (var i = 0; i < blocks.length; i++) blocks[i].hidden = attrOf(blocks[i], 'data-page') !== id;
+    resetOrphanState(); /* 目标页不拥有当前 state 变体 → 复位 default，避免空白画布 */
     applyVersionVisibility();                         /* 页面切换后重算版本标记元素（避免残留 hidden）*/
     setPressed(pageNav.querySelectorAll('[data-page-nav]'), 'data-page-nav', id);
     renderPageNote(id);
@@ -2569,7 +2667,7 @@ body.annotate [data-spec-id]::after {
     for (var i = 0; i < idxs.length; i++) if (idxs[i] > activeIdx) return idxs[i];
     return idxs[0];
   }
-  /* rail 版本态：future＝本版不适用（灰显＋版本尾标）；isNew＝本版首次引入且非首版（红点）*/
+  /* rail 版本态：future＝本版不适用（直接隐藏、导航静默，不追加版本标签）；isNew＝本版首次引入且非首版（红点）*/
   function railVersionState(item) {
     var out = { future: false, tag: '', isNew: false };
     var idx = curVersionIdx();
@@ -2615,7 +2713,7 @@ body.annotate [data-spec-id]::after {
       }
     }
   }
-  /* 当前页在本版不适用 → 回到第一个本版可用的非 old 页（避免停留在灰显页上）*/
+  /* 当前页在本版不适用 → 回到第一个本版可用的非 old 页（避免停留在本版不适用的页面上）*/
   function guardActivePage() {
     var p = pageById(curPage());
     if (!p || !railVersionState(p).future) return;
@@ -3180,9 +3278,15 @@ body.annotate [data-spec-id]::after {
 
   var splitterDrag = null;
   function docWidthFrom(x) {
+    var RAIL_AND_SPLITTER = 226; /* --rail-w 220 + splitter 6 */
+    var PROTO_MIN = 300;         /* 原型在桌面三栏下至少保留 300px */
+    var maxDoc = Math.min(720, window.innerWidth - 460); /* 文档上限 */
+    var byProto = window.innerWidth - RAIL_AND_SPLITTER - PROTO_MIN;
+    if (byProto < 320) byProto = 320; /* 视口过小：退回 320（splitter 在窄屏已隐藏）*/
+    if (maxDoc > byProto) maxDoc = byProto;
     var w = window.innerWidth - x;
+    if (w > maxDoc) w = maxDoc;
     if (w < 320) w = 320;
-    if (w > 720) w = 720;
     return w;
   }
   if (docSplitter) {
@@ -3374,5 +3478,6 @@ body.annotate [data-spec-id]::after {
   init();
 })();
 </script>
+<!-- @@end:engine@@ -->
 </body>
 </html>

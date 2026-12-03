@@ -214,7 +214,7 @@
       "role": "member",
       "versions": ["v1.1"],
       "steps": [
-        { "k": "go:detail", "t": "点击本人的一条申请进入详情", "sel": ".request-row" },
+        { "k": "go:detail", "t": "点击本人的一条申请进入详情", "sel": ".request-row[data-status=\"rejected\"]" },
         { "k": "view-reason", "t": "查看状态徽标与驳回理由", "sel": "#detail-reason" }
       ],
       "ac_refs": ["AC-008", "AC-010"]
@@ -230,7 +230,7 @@
       "preconditions": { "state": "empty" },
       "steps": [
         { "k": "view-empty", "t": "查看空态文案与引导", "sel": "#empty-state" },
-        { "k": "go:apply", "t": "点击「提交第一条申请」回到申请页", "sel": "#empty-cta" }
+        { "k": "go:apply", "t": "点击「去提交申请」回到申请页", "sel": "#empty-cta" }
       ],
       "ac_refs": ["AC-009"]
     }
