@@ -127,7 +127,7 @@ spec.json.tokens = `{colors:{…}, spacing:{…}, radius:"…", font:"…"}`，�
 ### 1.3 布局 CSS（硬性）
 
 - `.layout { display:grid; grid-template-columns: var(--rail-w) minmax(0,1fr) 6px var(--doc-w, 360px); height: calc(100vh - var(--topbar-h)); }`，各栏 `overflow-y:auto` 独立滚动。`--doc-w` 默认 360px，拖拽时由 JS 改写（clamp 320–720px）。
-- **可折叠**：`body.rail-collapsed .layout` 第一列为 0 且 `#rail` 隐藏；`body.doc-collapsed .layout` 第四列为 0 且 `#doc-pane` 与 `#doc-splitter` 隐藏；`#toggle-rail` / `#toggle-doc` 的 `aria-pressed` 反映展开态（true＝展开）。
+- **可折叠**：折叠态下被隐藏的项不再是 grid 项，`.layout` 的 `grid-template-columns` 必须重写为与**可见项序列**一一对齐的轨道列表：`body.rail-collapsed .layout` → `minmax(0,1fr) 6px var(--doc-w, 360px)` 且 `#rail` 隐藏；`body.doc-collapsed .layout` → `var(--rail-w) minmax(0,1fr)` 且 `#doc-pane` 与 `#doc-splitter` 隐藏；`body.rail-collapsed.doc-collapsed .layout` → `minmax(0,1fr)`。若保留被隐藏项所占轨道，grid 自动放置会使原型栏错位到 0px 轨道，导致整页空白（v0.3.6 实测 bug，v0.3.7 修复）。`#toggle-rail` / `#toggle-doc` 的 `aria-pressed` 反映展开态（true＝展开）。
 - **可拖拽**：`#doc-splitter` 6px、`cursor:col-resize`；pointerdown 捕获 → pointermove 设 `--doc-w`（clamp 320–720）→ pointerup 释放。`@media (max-width:899px)` 下 splitter 隐藏且拖拽不生效（单列 tabs）。**`#doc-splitter` 必须是 `.layout` 的直接子元素**（占第 3 个 6px 轨道，位于 proto 与 doc-pane 之间）；放进 `<aside>` 内不占轨道，会把 `#doc-pane` 挤进 6px 列。
 - `#doc-outline` sticky 于 doc 栏顶部（`position:sticky; top:0`）。`#scenario-guide` 与 `#page-note` 在大纲之下、正文之上，随 doc 栏滚动。
 - `@media (max-width: 899px)`：`.layout` 单列；`.mobile-tabs` 显示（三个 tab：场景/原型/文档）；`data-active-view="rail|proto|doc"` 决定显示哪个 pane（`.layout[data-active-view=…] .pane-… { display:none }` 隐藏其余）。桌面端 `.mobile-tabs { display:none }`。

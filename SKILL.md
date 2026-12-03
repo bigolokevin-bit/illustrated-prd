@@ -4,7 +4,7 @@ description: Turn a PRD into a single-file offline HTML page with a left rail of
 license: Apache-2.0
 compatibility: Requires python3 (stdlib only) for the checker. Output HTML is fully offline. Optional browser/screenshot tooling for visual self-check.
 metadata:
-  version: "0.3.6"
+  version: "0.3.7"
 ---
 
 # Illustrated PRD

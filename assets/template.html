@@ -208,12 +208,13 @@ a { color: var(--accent); }
 #proto-pane { border-right: 1px solid var(--border); background: var(--bg); }
 #doc-pane { background: var(--surface); }
 /* ---- 折叠 / 拖拽 / 文档双视图（chrome，契约 §1.3 + §5.9）---- */
-body.rail-collapsed .layout { grid-template-columns: 0 minmax(0, 1fr) 6px var(--doc-w, 360px); }
+/* 折叠时隐藏项不再占格：轨道列表须与可见 grid 项一一对齐，否则内容整体错位到 0px 轨道 */
+body.rail-collapsed .layout { grid-template-columns: minmax(0, 1fr) 6px var(--doc-w, 360px); }
 body.rail-collapsed #rail { display: none; }
-body.doc-collapsed .layout { grid-template-columns: var(--rail-w) minmax(0, 1fr) 0 0; }
+body.doc-collapsed .layout { grid-template-columns: var(--rail-w) minmax(0, 1fr); }
 body.doc-collapsed #doc-pane,
 body.doc-collapsed #doc-splitter { display: none; }
-body.rail-collapsed.doc-collapsed .layout { grid-template-columns: 0 minmax(0, 1fr) 0 0; }
+body.rail-collapsed.doc-collapsed .layout { grid-template-columns: minmax(0, 1fr); }
 .doc-splitter {
   width: 6px;
   cursor: col-resize;
